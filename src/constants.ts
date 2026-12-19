@@ -27,6 +27,7 @@ export const EventNameNum = {
   Get: `${prefPrefix}.get`,
   Set: `${prefPrefix}.set`,
   Play: `${prefPrefix}.play`,
+  TimePos: `${prefPrefix}.timepos`
 };
 
 /**

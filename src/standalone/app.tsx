@@ -16,9 +16,10 @@ import {
 import { ServerInfoCard } from "./pages/serverInfo";
 import { ServerList } from "./pages/serverList";
 import { ServerHome } from "./pages/serverHome";
-import { makeHost, showModal, showToast } from "../utils";
+import { makeHost, showModal, showToast, simpleThrottle } from "../utils";
 import { Sheet } from "./components/sheet";
 import { embyTools } from "./model";
+import { PlaybackProgressInfo } from "../swagger/typescript/models";
 // @ts-ignore
 import icon from "./icon.png";
 // @ts-ignore
@@ -83,6 +84,22 @@ export class App extends React.Component<AppProps, AppState> {
     super(props);
   }
   componentDidMount(): void {
+    const activePlaybackSessions = new Set<string>();
+    const s = simpleThrottle({
+      min: 1000,
+      max: 5000,
+      fn: (payload: { time: number; session: any }) => {
+        const session = payload.session;
+        if (!session || !activePlaybackSessions.has(session.id)) return;
+        const emby = embyTools.getByServerAndUser(session.serverId, session.userId);
+        if (!emby) return;
+        const p: PlaybackProgressInfo = {
+          positionTicks: Math.round(payload.time * 10000000),
+          itemId: session.itemId,
+        }
+        emby.embyAPI.post('/Sessions/Playing/Progress', p).catch(() => undefined)
+      }
+    })
     // @ts-ignore
     if (global.iina || window.iina) {
       // @ts-ignore
@@ -93,6 +110,23 @@ export class App extends React.Component<AppProps, AppState> {
         // });
 
         switch (data.event) {
+          case "playback-start": {
+            const session = data.data;
+            activePlaybackSessions.add(session.id);
+            const emby = embyTools.getByServerAndUser(session.serverId, session.userId);
+            if (emby) emby.embyAPI.post('/Sessions/Playing', { itemId: session.itemId }).catch(() => undefined);
+            break;
+          }
+          case "playback-stop": {
+            const session = data.data;
+            activePlaybackSessions.delete(session.id);
+            const emby = embyTools.getByServerAndUser(session.serverId, session.userId);
+            if (emby) emby.embyAPI.post('/Sessions/Playing/Stopped', {
+              itemId: session.itemId,
+              positionTicks: Math.round(session.position * 10000000),
+            }).catch(() => undefined);
+            break;
+          }
           case EventNameNum.Init:
             this.init(data);
             embyTools.setDeviceId(data.data.deviceId);
@@ -100,6 +134,10 @@ export class App extends React.Component<AppProps, AppState> {
           // showToast({
           //   title: "init" + JSON.stringify(data.data),
           // });
+            break;
+          case EventNameNum.TimePos:
+            s(data.data);
+            break;
         }
       });
 

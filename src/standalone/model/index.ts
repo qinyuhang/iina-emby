@@ -8,11 +8,17 @@
 
 import EmbyConnector from "emby-api-ts";
 // import openapi from "../../../testground/openapi.json";
-// import SwaggerClient from "swagger-client/dist/swagger-client.browser.min.js";
+import SwaggerClient from "swagger-client/dist/swagger-client.browser.min.js";
+// import SwaggerClient from "swagger-client/es";
 // import { Configuration as EmbyConfiguration, ConfigurationParameters } from "../../swagger/typescript"
 // import * as SS from "../../swagger/typescript";
-
+import InfoJSON from '../../../Info.json';
 export * from "../../swagger/typescript/models";
+
+
+const getEmbyHeadAuth = () => {
+  
+}
 
 // openapi.servers[0].url = 'http://localhost:8096/emby'
 // const EmbySwaggerClient = new SwaggerClient({ spec: openapi });
@@ -23,8 +29,8 @@ export * from "../../swagger/typescript/models";
 
 // // @ts-ignore
 // window.eee = EmbySwaggerClient
-// // @ts-ignore
-// window.SwaggerClient = SwaggerClient;
+// @ts-ignore
+window.SwaggerClient = SwaggerClient;
 // // @ts-ignore
 // window.openapi = openapi;
 // // @ts-ignore
@@ -35,20 +41,56 @@ let currentEmby: EmbyConnector | null = null;
 let embys: Array<EmbyConnector> = [];
 let deviceId: string = "";
 
-// const generateSwaggerAPI = (host: string, token: string) => {
-//   // deep clone
-//   const cloneOpenapi = JSON.parse(JSON.stringify(openapi));
-//   cloneOpenapi.servers[0].url = host;
-//   const requestInterceptor = (req) => {
-//     console.log('requestInterceptor', req);
-//     return req;
-//   }
+const generateSwaggerAPI = ({
+  host,
+  token,
+  deviceId,
+  username,
+  password,
+}: {
+  host: string,
+  token: string,
+  deviceId: string,
+  username: string,
+  password: string,
+}) => {
+  // deep clone
+  // const cloneOpenapi = JSON.parse(JSON.stringify(openapi));
+  // cloneOpenapi.servers[0].url = host;
 
-//   return new SwaggerClient({ spec: cloneOpenapi });
-// }
+  alert('abc');
+  const url = `${host}/emby/openapi.json`;
+  const requestInterceptor = (req) => {
+    debugger;
+    console.log('requestInterceptor', req);
+    // TODO add X-Emby-Token
+    Object.assign(req.headers, {
+      'X-Emby-Authorization': `MediaBrowser Client=${
+        InfoJSON.identifier
+      }, Version=${InfoJSON.version}, Device="EmbyConnector-${
+        deviceId
+      }", DeviceId="${deviceId}`
+    })
+    return req;
+  }
 
-// // @ts-ignore
-// window.generateSwaggerAPI = generateSwaggerAPI
+  const c = new SwaggerClient({url, requestInterceptor});
+  
+
+  // emby authByUsernameAndPassword should independent send then handle use SWC.http like
+  // TODO update Authorization
+  return c.then(client => {
+    client.execute({
+      operationId: 'postUsersAuthenticatebyname',
+      requestBody: { username, pw: password },
+      parameters: { 'X-Emby-Authorization': '' }
+    });
+    return client;
+  });
+}
+
+// @ts-ignore
+window.generateSwaggerAPI = generateSwaggerAPI
 
 // // @ts-ignore
 // window.gg = function(c: ConfigurationParameters) {
@@ -73,6 +115,9 @@ export const embyTools = {
     );
     return exists[0] || null;
   },
+  getByServerAndUser: (serverID: string, userID: string) =>
+    embys.find((e) => e.serverID === serverID && e.userID === userID) ||
+    (currentEmby?.serverID === serverID && currentEmby?.userID === userID ? currentEmby : null),
   getDeviceId: () => {
     return deviceId;
   },

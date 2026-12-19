@@ -19,3 +19,30 @@ export function initEmbyConnectFromUserInput(
   }
   return new EmbyConnector(`${makeHost(userInput)}`);
 }
+
+
+export function simpleThrottle<fnParam>(config: {
+  min: number;
+  max?: number;
+  fn: (val: fnParam) => any;
+}) {
+  let timer;
+  let maxTimer;
+  return function(value: fnParam) {
+    if (timer) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      config.fn(value);
+    }, config.min)
+    if (config.max) {
+      if (!maxTimer) {
+        maxTimer = setTimeout(() => {
+          config.fn(value);
+          clearTimeout(maxTimer);
+          maxTimer = null;
+        }, config.max)
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ export interface PlayBtnProps {
   onPlay?: () => void;
   item: any; // TODO
   className?: string;
-  // TODO resume
+  startAtTicks?: number;
 }
 
 export class PlayBtn extends React.Component<PlayBtnProps> {
@@ -25,6 +25,11 @@ export class PlayBtn extends React.Component<PlayBtnProps> {
         event: EventNameNum.Play,
         data: {
           url: videoUrl,
+          itemId: item.id,
+          serverId: emby.serverID,
+          userId: emby.userID,
+          itemName: item.name,
+          startAtTicks: this.props.startAtTicks || 0,
         },
       });
     }
@@ -36,7 +41,7 @@ export class PlayBtn extends React.Component<PlayBtnProps> {
         className={`rounded-lg border-2 dark:border-gray-300 px-4 ${className} z-50`}
         onClick={this.play}
       >
-        Play
+        {this.props.startAtTicks ? "Resume" : "Play from beginning"}
       </button>
     );
   }

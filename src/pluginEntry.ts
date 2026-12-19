@@ -20,11 +20,35 @@ import {
   EventNameNum,
   MessageName,
 } from "./constants";
-import { Guid } from 'guid-factory';
+import { Guid } from "guid-factory";
 
 const item = menu.item("emby");
 
 const homeFilePath = "dist/standalone/index.html";
+
+const embyStatus = {
+  currentPlayURL: "",
+  resumeAtSeconds: 0,
+  naturalEOF: false,
+  queuedSession: null as null | {
+    url: string;
+    itemId: string;
+    serverId: string;
+    userId: string;
+    itemName: string;
+    position: number;
+    id: string;
+  },
+  activeSession: null as null | {
+    url: string;
+    itemId: string;
+    serverId: string;
+    userId: string;
+    itemName: string;
+    position: number;
+    id: string;
+  },
+};
 
 standaloneWindow.loadFile(homeFilePath);
 standaloneWindow.setProperty({ title: "IINA-EMBY" });
@@ -65,6 +89,20 @@ standaloneWindow.onMessage(MessageName, (data: EMBYMessageData) => {
       break;
     case EventNameNum.Play:
       core.open(data.data.url);
+      embyStatus.naturalEOF = false;
+      embyStatus.queuedSession = {
+        url: data.data.url,
+        itemId: data.data.itemId,
+        serverId: data.data.serverId,
+        userId: data.data.userId,
+        itemName: data.data.itemName,
+        position: 0,
+        id: `${Date.now()}`,
+      };
+      embyStatus.resumeAtSeconds = Math.max(
+        0,
+        Number(data.data.startAtTicks || 0) / 10000000
+      );
       break;
     case EventNameNum.Set:
       preferences.set(data.data.key, data.data.value);
@@ -87,3 +125,55 @@ const isPrefAutoOpen = preferences.get(PrefEnum.AutoOpen);
 if (isPrefAutoOpen) {
   standaloneWindow.open();
 }
+IINAEvent.on("iina.file-loaded", (url) => {
+  const queued = embyStatus.queuedSession;
+  if (!queued || queued.url !== url) return;
+  embyStatus.currentPlayURL = url;
+  embyStatus.activeSession = queued;
+  embyStatus.queuedSession = null;
+  standaloneWindow.postMessage(MessageName, {
+    event: "playback-start",
+    data: embyStatus.activeSession,
+  });
+  if (embyStatus.resumeAtSeconds > 0) {
+    core.seek(embyStatus.resumeAtSeconds, true);
+    embyStatus.resumeAtSeconds = 0;
+  }
+});
+IINAEvent.on("mpv.time-pos.changed", (time: number) => {
+  if (
+    embyStatus.activeSession &&
+    embyStatus.currentPlayURL === embyStatus.activeSession.url
+  ) {
+    embyStatus.activeSession.position = time;
+    standaloneWindow.postMessage(MessageName, {
+      event: EventNameNum.TimePos,
+      data: { time, session: embyStatus.activeSession },
+    });
+  }
+});
+IINAEvent.on("mpv.eof-reached.changed", (reached: boolean) => {
+  embyStatus.naturalEOF = reached === true;
+});
+IINAEvent.on("mpv.end-file", (endFile: any) => {
+  const session = embyStatus.activeSession;
+  if (!session) return;
+  const naturalEOF = embyStatus.naturalEOF;
+  embyStatus.naturalEOF = false;
+  embyStatus.currentPlayURL = "";
+  standaloneWindow.postMessage(MessageName, {
+    event: "playback-stop",
+    data: {
+      ...session,
+      reason: naturalEOF ? "eof" : "stopped",
+      failed: endFile?.reason === "error",
+    },
+  });
+  if (naturalEOF) {
+    standaloneWindow.postMessage(MessageName, {
+      event: "natural-eof",
+      data: session,
+    });
+  }
+  embyStatus.activeSession = null;
+});

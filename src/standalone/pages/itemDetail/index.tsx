@@ -77,7 +77,15 @@ export class ItemDetail extends React.Component<
 
         <section className={`p-5`}>
           {/* <div>{JSON.stringify(result)}</div> */}
-          <PlayBtn item={item} />
+          <div className="flex gap-3">
+            <PlayBtn item={item} />
+            {(result?.userData?.playbackPositionTicks || item?.userData?.playbackPositionTicks) > 0 && (
+              <PlayBtn
+                item={item}
+                startAtTicks={result?.userData?.playbackPositionTicks || item?.userData?.playbackPositionTicks}
+              />
+            )}
+          </div>
           {result?.overview && <div className={`mt-5`}>{result?.overview}</div>}
           <div>
             <ul>
