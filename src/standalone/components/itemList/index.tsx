@@ -10,6 +10,9 @@ export interface ItemListProps {
 }
 
 export class ItemList extends React.Component<ItemListProps> {
+  componentDidMount(): void {
+      
+  }
   onItemClick = (item) => this.props.onItemClick(item);
   render() {
     const { itemList, onLoadMore, hasMore } = this.props;
@@ -28,16 +31,25 @@ export class ItemList extends React.Component<ItemListProps> {
                 className={`w-40 rounded-lg relative overflow-hidden flex flex-col items-center`}
               >
                 <PlayBtn
-                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2`}
+                  className={`${item.IsFolder || item.Type === "Folder" || item.Type === "BoxSet" ? "hidden" : "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"}`}
                   item={item}
                 />
                 <img
                   onClick={() => this.onItemClick(item)}
                   className={`h-48`}
                   src={`${emby.host}/Items/${item.id}/Images/Primary`}
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = `${emby.host}/Items/${item.id}/Images/Thumb`;
+                  }}
                   alt=""
                 />
                 <span onClick={() => this.onItemClick(item)}>{item.name}</span>
+                {item.UserData?.PlaybackPositionTicks > 0 && item.RunTimeTicks > 0 && (
+                  <div className="w-full h-1 bg-gray-400" aria-label="Playback progress">
+                    <div className="h-1 bg-blue-500" style={{ width: `${Math.min(100, (item.UserData.PlaybackPositionTicks / item.RunTimeTicks) * 100)}%` }} />
+                  </div>
+                )}
               </div>
             </li>
           ))}

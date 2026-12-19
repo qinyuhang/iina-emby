@@ -30,6 +30,8 @@ export interface ServerHomeState extends ServerConfig {
   currentItemId: string;
   currentItem: null | any; // TODO
   showSearch: boolean;
+  authError: string;
+  connecting: boolean;
 }
 
 export class ServerHome extends React.Component<
@@ -55,6 +57,8 @@ export class ServerHome extends React.Component<
     currentItemId: "",
     currentItem: null,
     showSearch: false,
+    authError: "",
+    connecting: false,
   };
 
   emby: EmbyConnector | null;
@@ -65,43 +69,38 @@ export class ServerHome extends React.Component<
 
   componentDidMount() {
     if (this.props.serverConfig) {
-      showLoading({});
-      this.setState(this.props.serverConfig);
-
       this.emby = initEmbyConnectFromUserInput(this.props.serverConfig);
       embyTools.setCurrent(this.emby);
 
       // @ts-ignore
       window.emby = this.emby;
 
-      let fp = Promise.resolve();
-      if (!this.emby.token) {
-        fp = this.emby
-          .authenticateByName(
-            this.props.serverConfig.username,
-            this.props.serverConfig.password
-          )
-          .then(() => {});
-      }
-
-      fp.then((_) => {
-        this.emby
-          .embyAPI({
-            url: `/Users/${this.emby.userID}/Views`,
-          })
-          .then((_) => {
-            this.setState(
-              {
-                myViews: _.data.items,
-              },
-              () => {
-                hideLoading();
-              }
-            );
-          });
-      });
+      this.setState({ ...this.props.serverConfig, connecting: true }, this.connect);
     }
   }
+
+  connect = () => {
+    showLoading({});
+    const loadViews = () => this.emby.embyAPI({ url: `/Users/${this.emby.userID}/Views` });
+    const authenticate = () => this.emby.authenticateByName(this.props.serverConfig.username, this.props.serverConfig.password);
+    const request = this.emby.token
+      ? loadViews().catch(() => authenticate().then(loadViews))
+      : authenticate().then(loadViews);
+    request.then((response) => {
+      this.setState({ myViews: response.data.items || [], connecting: false, authError: "" });
+      hideLoading();
+    }).catch(() => {
+      hideLoading();
+      this.setState({ connecting: false, authError: "Unable to connect. Check the server and sign in again." });
+    });
+  };
+
+  retryConnection = () => {
+    if (this.emby) {
+      this.emby.token = "";
+      this.connect();
+    }
+  };
 
   getLatests = () => {
     this.emby.embyAPI({
@@ -166,6 +165,8 @@ export class ServerHome extends React.Component<
       currentItemId,
       currentItem,
       showSearch,
+      authError,
+      connecting,
     } = this.state;
     const inputBaseClassNames = [
       `appearance-none`,
@@ -204,6 +205,8 @@ export class ServerHome extends React.Component<
         />
 
         <div className="home">
+          {authError && <div role="alert" className="p-4 text-red-600">{authError} <button className="underline" onClick={this.retryConnection}>Sign in again</button></div>}
+          {connecting && <div className="p-4">Connecting…</div>}
           <section className="p-2 px-4">
             <h2 className={`mb-2 text-lg`}>我的媒体库</h2>
             {/* my media todo use section */}

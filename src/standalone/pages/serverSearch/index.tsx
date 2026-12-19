@@ -24,6 +24,10 @@ export interface ServerSearchState {
     itemId: string;
     show: boolean;
   };
+  searchTerm: string;
+  startIndex: number;
+  hasMore: boolean;
+  loading: boolean;
 }
 
 export class ServerSearchView extends React.Component<
@@ -36,37 +40,48 @@ export class ServerSearchView extends React.Component<
       itemId: "",
       show: false,
     },
+    searchTerm: "",
+    startIndex: 0,
+    hasMore: false,
+    loading: false,
   };
   componentDidMount(): void {}
 
   doSearch = (e) => {
     e.preventDefault();
-    showLoading({});
-
     const formData = new FormData(e.target);
-    console.log(formData);
-    const formObj = {};
+    const term = String(formData.get("search") || "").trim();
+    if (!term) return;
+    this.setState({ result: null, searchTerm: term, startIndex: 0, hasMore: false }, () => this.fetchResults(0, true));
+  };
 
-    // @ts-ignore
-    for (var pair of formData.entries()) {
-      // console.log(pair[0] + ': ' + pair[1]);
-      formObj[pair[0]] = pair[1];
-    }
+  fetchResults = (startIndex: number, replace = false) => {
+    showLoading({});
+    this.setState({ loading: true });
+    const term = this.state.searchTerm;
+    const existing = this.state.result?.searchHints || [];
     const emby = embyTools.getCurrent();
     emby
       .embyAPI({
         url: `/Search/Hints`,
-        params: {
-          SearchTerm: formObj["search"],
-        },
+        params: { SearchTerm: term, StartIndex: startIndex, Limit: 50 },
       })
       .then((_: AxiosResponse<SearchSearchHintResult>) => {
         hideLoading();
-        console.log(_);
-
+        const incoming = _.data.searchHints || [];
+        const combined = replace ? incoming : [...existing, ...incoming];
+        const unique = combined.filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index);
+        const total = _.data.totalRecordCount || 0;
         this.setState({
-          result: _.data,
+          result: { ..._.data, searchHints: unique },
+          startIndex: startIndex + incoming.length,
+          hasMore: startIndex + incoming.length < total,
+          loading: false,
         });
+      })
+      .catch(() => {
+        hideLoading();
+        this.setState({ loading: false });
       });
   };
 
@@ -98,7 +113,7 @@ export class ServerSearchView extends React.Component<
 
   render() {
     const { title = "", onConfrim } = this.props;
-    const { result, showDetail } = this.state;
+    const { result, showDetail, hasMore, loading } = this.state;
     const currentItem =
       result?.searchHints?.filter(
         (i) => String(i.id) === String(showDetail.itemId)
@@ -182,8 +197,8 @@ export class ServerSearchView extends React.Component<
         <ItemListComponent
           itemList={result?.searchHints || []}
           onItemClick={this.onItemClick}
-          hasMore={false}
-          onLoadMore={console.log}
+          hasMore={hasMore}
+          onLoadMore={() => !loading && this.fetchResults(this.state.startIndex)}
         >
           <Sheet show={showDetail.show} name="item-detail">
             <ItemDetail

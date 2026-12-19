@@ -13,7 +13,7 @@ export interface ItemDetailProps extends SheetChildrenProps {
 export interface ItemDetailState {
   result: any;
 }
-export interface ItemDetailState {}
+export interface ItemDetailState { }
 export class ItemDetail extends React.Component<
   ItemDetailProps,
   ItemDetailState
@@ -22,21 +22,66 @@ export class ItemDetail extends React.Component<
     result: null,
   };
   componentDidMount(): void {
-    showLoading({});
-    const emby = embyTools.getCurrent();
-    emby
-      .embyAPI({
-        url: `/Users/${emby.userID}/Items/${this.props.item.id}`,
-      })
-      .then((_) => {
-        hideLoading();
-        this.setState({
-          result: _.data,
-        });
-      });
+    this.fetchDetail();
+    this.fetchSubFolder();
   }
   componentWillUnmount(): void {
     hideLoading();
+  }
+  fetchDetail = () => {
+    const emby = embyTools.getCurrent();
+    this.fetchData({
+      url: `/Users/${emby.userID}/Items/${this.props.item.id}`,
+      params: {
+        SortBy: 'IsFolder,Filename',
+        SortOrder: 'Ascending',
+        Fields: 'BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,Status,EndDate',
+        ImageTypeLimit: 1,
+        EnableImageTypes: 'Primary,Backdrop,Thumb',
+      }
+    })
+    .then(_ => {
+      this.setState({
+        result: _.data,
+      });
+    })
+  }
+  fetchSubFolder = () => { 
+    const emby = embyTools.getCurrent();
+    this.fetchData({
+      url: `/Users/${emby.userID}/Items/`,
+      params: {
+        SortBy: 'IsFolder,Filename',
+        SortOrder: 'Ascending',
+        Fields: 'BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear,Status,EndDate',
+        ImageTypeLimit: 1,
+        EnableImageTypes: 'Primary,Backdrop,Thumb',
+        ...(
+          this.props.item.isFolder
+            ? {
+              ParentId: this.props.item.id, Limit: 50,
+              StartIndex: 0,
+            }
+            : {}
+        ),
+      }
+    })
+  }
+  fetchData = ({
+    url,
+    params
+  }: { url: string, params: any }) => {
+    showLoading({});
+    const emby = embyTools.getCurrent();
+    return emby
+      .embyAPI({
+        url,
+        params
+      })
+      .then((_) => {
+        hideLoading();
+        return _;
+      });
   }
   render() {
     const { item } = this.props;
@@ -70,6 +115,19 @@ export class ItemDetail extends React.Component<
                 height: `calc(58vw)`,
               }}
               src={`${emby.host}/Items/${item.id}/Images/Backdrop/`}
+              onError={(event) => {
+                const image = event.currentTarget;
+                if (!image.dataset.fallback) {
+                  image.dataset.fallback = "primary";
+                  image.src = `${emby.host}/Items/${item.id}/Images/Primary`;
+                } else if (image.dataset.fallback === "primary") {
+                  image.dataset.fallback = "thumb";
+                  image.src = `${emby.host}/Items/${item.id}/Images/Thumb`;
+                } else {
+                  image.dataset.fallback = "done";
+                  image.style.display = "none";
+                }
+              }}
               alt=""
             />
           )}

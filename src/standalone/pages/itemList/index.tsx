@@ -20,6 +20,7 @@ export interface ItemListProps extends SheetChildrenProps {
 export interface ItemListState {
   // TODO types
   itemList: Array<any>;
+  parentItem: any;
 
   showDetail: {
     itemId: string;
@@ -35,6 +36,7 @@ export interface ItemListState {
 export class ItemList extends React.Component<ItemListProps, ItemListState> {
   state: ItemListState = {
     itemList: [],
+    parentItem: null,
     showDetail: {
       itemId: "",
       show: false,
@@ -51,19 +53,7 @@ export class ItemList extends React.Component<ItemListProps, ItemListState> {
   // TODO 需要分页！
   // TODO 布局改成 grid
   componentDidMount(): void {
-    this.fetchDate().then((_) => {
-      console.log("xxxx", _);
-      const hasMore = _.data.totalRecordCount > this.state.pager.curIndex;
-      const curIndex = this.state.pager.curIndex + _.data.items.length;
-      hideLoading();
-      this.setState({
-        itemList: _.data.items,
-        pager: {
-          hasMore,
-          curIndex,
-        },
-      });
-    });
+    this.setState({ parentItem: this.props.parentItem }, this.loadMore);
   }
 
   fetchDate = () => {
@@ -75,11 +65,10 @@ export class ItemList extends React.Component<ItemListProps, ItemListState> {
     return emby.embyAPI({
       url: `/Users/${emby.userID}/Items`,
       params: {
-        ParentId: this.props.parentItem.id,
+        ParentId: (this.state.parentItem || this.props.parentItem).id,
         SortBy: "SortName",
         SortOrder: "Ascending",
-        IncludeItemTypes: "Movie",
-        Recursive: true,
+        Recursive: false,
         Fields:
           "BasicSyncInfo,CanDelete,PrimaryImageAspectRatio,ProductionYear",
         ImageTypeLimit: 1,
@@ -104,6 +93,15 @@ export class ItemList extends React.Component<ItemListProps, ItemListState> {
 
   // save this to item
   onItemClick = (item) => {
+    if (item.IsFolder || item.Type === "Folder" || item.Type === "BoxSet") {
+      this.setState({
+        itemList: [],
+        pager: { curIndex: 0, hasMore: true },
+        showDetail: { itemId: "", show: false },
+        parentItem: item,
+      }, this.loadMore);
+      return;
+    }
     this.setState({
       showDetail: {
         itemId: item.id,
@@ -171,7 +169,7 @@ export class ItemList extends React.Component<ItemListProps, ItemListState> {
       showDetail,
       pager: { hasMore },
     } = this.state;
-    const { parentItem } = this.props;
+    const parentItem = this.state.parentItem || this.props.parentItem;
     const currentItem =
       itemList.filter((i) => i.id === showDetail.itemId)[0] || {};
     const emby = embyTools.getCurrent();
