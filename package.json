@@ -1,6 +1,6 @@
 {
   "name": "iina-emby",
-  "version": "0.0.1",
+  "version": "0.1.1",
   "packageManager": "pnpm@11.24.0",
   "description": "Demo plugin for IINA",
   "main": "dist/index.js",

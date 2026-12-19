@@ -1,8 +1,8 @@
 {
     "name": "Emby",
     "identifier": "online.welkin.iina-emby",
-    "version": "0.1.0",
-    "ghVersion": 2,
+    "version": "0.1.1",
+    "ghVersion": 3,
     "ghRepo": "qinyuhang/iina-emby",
     "description": "play emby source in iina player",
     "author": {
