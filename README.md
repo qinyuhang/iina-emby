@@ -23,3 +23,7 @@ then go auth with user and pw
 to fix the image ratio
 - [] item detail page image on load error use default image
 - [] save play progress to emby server
+
+## 开发
+
+使用 pnpm 11.24.0。运行 `pnpm install --frozen-lockfile` 安装依赖，运行 `pnpm run build` 构建。多个检出目录可通过同一 pnpm store 复用依赖；请将 store 配置到项目目录之外，并尽量与工作区放在同一文件系统。

@@ -1,0 +1,12 @@
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': false
+  '@swc/core': false
+  '@tree-sitter-grammars/tree-sitter-yaml': false
+  core-js-pure: false
+  lmdb: true
+  msgpackr-extract: true
+  tree-sitter: false
+  tree-sitter-json: false
+overrides:
+  '@mischnic/json-sourcemap>@lezer/lr': 1.4.11
