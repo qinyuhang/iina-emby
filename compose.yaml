@@ -1,0 +1,15 @@
+services:
+  emby:
+    image: lscr.io/linuxserver/emby:4.8.11
+    container_name: emby
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-America/Los_Angeles}
+    ports:
+      - "${EMBY_BIND_ADDRESS:-127.0.0.1}:${EMBY_PORT:-8096}:8096"
+    volumes:
+      - ./playground/library:/config
+      - ./playground/tvshows:/data/tvshows:ro
+      - ./playground/movies:/data/movies:ro
+    restart: unless-stopped
